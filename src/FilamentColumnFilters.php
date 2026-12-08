@@ -12,6 +12,8 @@ use Livewire\Component;
 use WeakMap;
 use Zvizvi\FilamentColumnFilters\Filters\ColumnFilter;
 
+use function Livewire\after;
+use function Livewire\before;
 use function Livewire\on;
 
 class FilamentColumnFilters
@@ -22,7 +24,9 @@ class FilamentColumnFilters
     protected static ?WeakMap $registry = null;
 
     /**
-     * @var WeakMap<Column, true> | null
+     * The label each decorated column carried before its decoration.
+     *
+     * @var WeakMap<Column, string | Htmlable> | null
      */
     protected static ?WeakMap $decorated = null;
 
@@ -86,7 +90,16 @@ class FilamentColumnFilters
             static::handleFilterRemovalCall($component, $method, is_array($params) ? $params : []);
         });
 
-        on('render', function ($component) {
+        // Filament (5.12.5+) copies the column labels into the column manager
+        // from a `rendering` hook, which Livewire runs on this same event, and
+        // draws them there as HTML. The headers therefore carry their own
+        // labels while the hooks run - a component decorated from its boot
+        // included - and are decorated once all of them are done.
+        before('render', function ($component) {
+            static::restoreColumnLabels($component);
+        });
+
+        after('render', function ($component) {
             static::processComponent($component, decorate: true);
         });
     }
@@ -290,6 +303,33 @@ class FilamentColumnFilters
         }
     }
 
+    /**
+     * Give decorated columns their own labels back, until they are decorated
+     * again.
+     */
+    protected static function restoreColumnLabels(mixed $component): void
+    {
+        if (! $component instanceof Component || ! $component instanceof HasTable) {
+            return;
+        }
+
+        try {
+            $table = $component->getTable();
+        } catch (Error) {
+            return;
+        }
+
+        foreach ($table->getColumns() as $column) {
+            if (! static::decoratedRegistry()->offsetExists($column)) {
+                continue;
+            }
+
+            $column->label(static::decoratedRegistry()->offsetGet($column));
+
+            static::decoratedRegistry()->offsetUnset($column);
+        }
+    }
+
     protected static function decorateColumnHeader(
         Component & HasTable $component,
         Table $table,
@@ -302,13 +342,13 @@ class FilamentColumnFilters
             return;
         }
 
-        static::decoratedRegistry()->offsetSet($column, true);
-
         // getLabel() already applies translateLabel() here, so the flag must
         // be turned off afterwards — otherwise Filament would pass the
         // HtmlString wrapper to the translator, which only accepts strings.
         $label = $column->getLabel();
         $labelHtml = $label instanceof Htmlable ? $label->toHtml() : e($label);
+
+        static::decoratedRegistry()->offsetSet($column, $label);
 
         $state = $component->getTableFilterState($filterName);
 
@@ -351,7 +391,7 @@ class FilamentColumnFilters
     }
 
     /**
-     * @return WeakMap<Column, true>
+     * @return WeakMap<Column, string | Htmlable>
      */
     protected static function decoratedRegistry(): WeakMap
     {

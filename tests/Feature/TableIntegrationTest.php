@@ -10,6 +10,7 @@ use Zvizvi\FilamentColumnFilters\Tests\Fixtures\Category;
 use Zvizvi\FilamentColumnFilters\Tests\Fixtures\Donor;
 use Zvizvi\FilamentColumnFilters\Tests\Fixtures\DonorsTable;
 use Zvizvi\FilamentColumnFilters\Tests\Fixtures\DonorsTableWithCustomDateFilter;
+use Zvizvi\FilamentColumnFilters\Tests\Fixtures\HeadlessDonorsTable;
 use Zvizvi\FilamentColumnFilters\Tests\Fixtures\Team;
 
 use function Pest\Livewire\livewire;
@@ -68,6 +69,29 @@ it('keeps the plain column label for whatever reads it as text', function () {
         ->and($label)->toBeInstanceOf(HasLabel::class)
         ->and($label->getLabel())->toBe('Amount');
 });
+
+/*
+ * The column manager copies every column's label into $tableColumns and draws
+ * it as HTML. Filament 5.12.5 takes that copy again right before rendering, so
+ * a header decorated by then put its filter trigger in the column manager.
+ */
+it('keeps the filter popup out of the column manager', function (string $component) {
+    $component = livewire($component);
+
+    $assertPlainLabels = fn () => expect(array_column($component->get('tableColumns'), 'label', 'name'))
+        ->toMatchArray(['name' => 'Name', 'status' => 'Status', 'amount' => 'Amount']);
+
+    $assertPlainLabels();
+    $component->assertSeeHtml('fcf-trigger');
+
+    $component->call('$refresh');
+
+    $assertPlainLabels();
+    $component->assertSeeHtml('fcf-trigger');
+})->with([
+    'decorated on render' => DonorsTable::class,
+    'decorated on boot' => HeadlessDonorsTable::class,
+]);
 
 it('filters records through the generated search filter', function () {
     $alice = Donor::create(['name' => 'Alice']);

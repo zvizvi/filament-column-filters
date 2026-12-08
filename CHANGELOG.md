@@ -2,6 +2,10 @@
 
 All notable changes to `filament-column-filters` will be documented in this file.
 
+## 0.0.11 - 2026-12-08
+
+- The filter trigger and popup no longer show up in the column manager. Filament 5.12.5 copies the column labels into it again right before rendering, by which time the headers were already decorated; they are now decorated after that copy is taken.
+
 ## 0.0.10 - 2026-11-18
 
 - The header icon is marked active from the filter's live state (`$wire.tableFilters`), not only from the render. The header is drawn once, so wherever it is not drawn again after a filter is applied or cleared - a relation manager, a table whose rows are refetched without its header (Villament) - the icon kept the state the page was first drawn with: still lit after clearing until the next reload, and never lit where the filter state is not in the URL.
