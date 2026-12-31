@@ -82,6 +82,13 @@ class DateColumnFilter extends ColumnFilter
                 $from = $data['from'] ?? null;
                 $until = $data['until'] ?? null;
 
+                // An empty filter asks nothing. On a relationship's column
+                // going on would still ask for the relationship to exist, and
+                // hide every row that has none.
+                if (blank($from) && blank($until)) {
+                    return $query;
+                }
+
                 return $this->applyToAttribute(
                     $query,
                     $attribute,

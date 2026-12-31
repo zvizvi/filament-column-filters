@@ -8,6 +8,7 @@ use Zvizvi\FilamentColumnFilters\Filters\DateColumnFilter;
 use Zvizvi\FilamentColumnFilters\Filters\RangeColumnFilter;
 use Zvizvi\FilamentColumnFilters\Filters\SearchColumnFilter;
 use Zvizvi\FilamentColumnFilters\Filters\SelectColumnFilter;
+use Zvizvi\FilamentColumnFilters\Tests\Fixtures\Donor;
 use Zvizvi\FilamentColumnFilters\Tests\Fixtures\DonorsTable;
 
 use function Pest\Livewire\livewire;
@@ -145,3 +146,15 @@ it('creates a range filter from the factory with a step in its popup config', fu
         ->and($config['fields'])->toBe(['from' => 'from', 'until' => 'until'])
         ->and($config['step'])->toBe(0.01);
 });
+
+it('asks nothing of a relationship while a range on its column is empty', function (ColumnFilter $columnFilter) {
+    $filter = $columnFilter->makeTableFilter(TextColumn::make('category.created_at'));
+
+    expect($filter->apply(Donor::query(), ['from' => null, 'until' => null])->toSql())
+        ->toBe(Donor::query()->toSql())
+        ->and($filter->apply(Donor::query(), ['from' => '2026', 'until' => null])->toSql())
+        ->toContain('exists');
+})->with([
+    'number' => fn () => ColumnFilter::range(),
+    'date' => fn () => ColumnFilter::date(),
+]);
